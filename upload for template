@@ -1,0 +1,81 @@
+Sub FormatCSVData()
+    Dim ws As Worksheet
+    Dim lastRow As Long
+    Dim cell As Range
+    Dim strVal As String
+    
+    ' Set the active worksheet to run the macro on
+    Set ws = ActiveSheet
+    
+    ' Find the last row of data (using Column A to check where data ends)
+    lastRow = ws.Cells(ws.Rows.Count, "A").End(xlUp).Row
+    If lastRow < 2 Then lastRow = ws.UsedRange.Rows.Count
+    
+    ' Turn off screen updating to make the macro run significantly faster
+    Application.ScreenUpdating = False
+    
+    ' ----------------------------------------------------------------------
+    ' 1. Column G: Format as General and remove dollar signs
+    ' ----------------------------------------------------------------------
+    With ws.Columns("G")
+        .NumberFormat = "General"
+        .Replace What:="$", Replacement:="", LookAt:=xlPart
+    End With
+    
+    ' ----------------------------------------------------------------------
+    ' 2. Column E: Ensure at least 8 digits, add leading zero if not
+    ' ----------------------------------------------------------------------
+    ' Format the column as text first so Excel doesn't drop the new zeros
+    ws.Columns("E").NumberFormat = "@"
+    For Each cell In ws.Range("E2:E" & lastRow)
+        If IsNumeric(cell.Value) And Len(cell.Value) > 0 Then
+            If Len(cell.Value) < 8 Then
+                cell.Value = Right("00000000" & cell.Value, 8)
+            End If
+        End If
+    Next cell
+    
+    ' ----------------------------------------------------------------------
+    ' 3. Columns B and C: Short Date format
+    ' ----------------------------------------------------------------------
+    ws.Columns("B").NumberFormat = "m/d/yyyy"
+    ws.Columns("C").NumberFormat = "m/d/yyyy"
+    
+    ' ----------------------------------------------------------------------
+    ' 4. Column K: Only "Y" or "N" allowed. If neither or lowercase -> red
+    ' ----------------------------------------------------------------------
+    For Each cell In ws.Range("K2:K" & lastRow)
+        If Len(Trim(cell.Value)) > 0 Then
+            ' Check for EXACT matches of uppercase "Y" or "N"
+            If cell.Value <> "Y" And cell.Value <> "N" Then
+                cell.Font.Color = vbRed
+            Else
+                cell.Font.ColorIndex = xlAutomatic ' Keep/reset to default black
+            End If
+        End If
+    Next cell
+    
+    ' ----------------------------------------------------------------------
+    ' 5. Column M: Fix exponential numbers and pad to 12 digits with zeros
+    ' ----------------------------------------------------------------------
+    ws.Columns("M").NumberFormat = "@" ' Format as text to prevent Excel from reverting it
+    For Each cell In ws.Range("M2:M" & lastRow)
+        If Len(cell.Value) > 0 And IsNumeric(cell.Value) Then
+            ' Format as "0" to extract the full number instead of the scientific version
+            strVal = Format(cell.Value, "0")
+            
+            ' If the number is less than 12 digits, pad with leading zeros
+            If Len(strVal) < 12 Then
+                strVal = Right("000000000000" & strVal, 12)
+            End If
+            
+            ' Prepend with an apostrophe to force Excel to treat it as text
+            cell.Value = "'" & strVal
+        End If
+    Next cell
+    
+    ' Turn screen updating back on
+    Application.ScreenUpdating = True
+    
+    MsgBox "Formatting complete!", vbInformation, "Macro Success"
+End Sub
